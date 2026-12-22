@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView tagline = new TextView(this);
-        tagline.setText("微信轻量增强模块 v1.1.0 · API 102");
+        tagline.setText("微信轻量增强模块 v1.1.1 · API 102");
         tagline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tagline.setTextColor(subColor);
         tagline.setPadding(0, dp(4), 0, dp(20));

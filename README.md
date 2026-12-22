@@ -21,7 +21,7 @@
 
 ## 安装与使用
 
-1. 前往 [Releases](../../releases) 下载安装最新的 `WeLite-v1.1.0.apk`。
+1. 前往 [Releases](../../releases) 下载安装最新的 `WeLite-v1.1.1.apk`。
 2. 在 **LSPosed** 中启用 **WeLite**，作用域勾选 **微信（`com.tencent.mm`）**。
 3. 强行停止并重新打开微信（首次启动会通过 DexKit 自动扫描特征并按 `versionCode + lastUpdateTime` 缓存，后续启动秒开）。
 4. 进入 **微信 →「我」→「设置」→「WeLite 模块设置」** 自由开关各项功能。

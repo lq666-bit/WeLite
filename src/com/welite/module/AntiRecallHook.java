@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Full anti-recall support mirroring WeKit's AntiMessageRecall + WeChatMessageViewApi:
@@ -73,6 +74,15 @@ final class AntiRecallHook {
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private static volatile boolean loggedUnsupportedContainer = false;
+
+    // Cached reflection lookups for fast scrolling inside WeChat chats
+    private static final Object MISSING_REFLECT = new Object();
+    private static final ConcurrentHashMap<Class<?>, Object> HOLDER_VIEW_FIELD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Object> MAIN_CONTAINER_METHOD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Object> GET_ITEM_METHOD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Object> MSG_SVRID_FIELD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Object> MSG_ISSEND_FIELD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Object> ADAPTER_FIELD_CACHE = new ConcurrentHashMap<>();
 
     private static final class PendingSelfRecall {
         final String msgSvrId;
@@ -599,74 +609,130 @@ final class AntiRecallHook {
     // ── Reflection & UI helpers ────────────────────────────────────────────────
 
     private static View extractViewFromHolder(Object holder) {
-        for (Class<?> c = holder.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+        Class<?> cls = holder.getClass();
+        Object cached = HOLDER_VIEW_FIELD_CACHE.get(cls);
+        if (cached == MISSING_REFLECT) return null;
+        if (cached instanceof Field) {
+            try {
+                Object v = ((Field) cached).get(holder);
+                return v instanceof View ? (View) v : null;
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
                 if (f.getType() == View.class) {
                     try {
                         f.setAccessible(true);
                         Object v = f.get(holder);
-                        if (v instanceof View) return (View) v;
+                        if (v instanceof View) {
+                            HOLDER_VIEW_FIELD_CACHE.put(cls, f);
+                            return (View) v;
+                        }
                     } catch (Throwable ignored) {}
                 }
             }
         }
+        HOLDER_VIEW_FIELD_CACHE.put(cls, MISSING_REFLECT);
         return null;
     }
 
     private static Object findFieldByType(Object target, Class<?> expectedType) {
         if (target == null || expectedType == null) return null;
+        String cacheKey = target.getClass().getName() + "#" + expectedType.getName();
+        Object cached = ADAPTER_FIELD_CACHE.get(cacheKey);
+        if (cached == MISSING_REFLECT) return null;
+        if (cached instanceof Field) {
+            try {
+                return ((Field) cached).get(target);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
         for (Class<?> c = target.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
                 if (expectedType.isAssignableFrom(f.getType())) {
                     try {
                         f.setAccessible(true);
                         Object v = f.get(target);
-                        if (v != null) return v;
+                        if (v != null) {
+                            ADAPTER_FIELD_CACHE.put(cacheKey, f);
+                            return v;
+                        }
                     } catch (Throwable ignored) {}
                 }
             }
         }
+        ADAPTER_FIELD_CACHE.put(cacheKey, MISSING_REFLECT);
         return null;
     }
 
     private static Method findMethodInHierarchy(Class<?> cls, String name, int paramCount) {
+        ConcurrentHashMap<Class<?>, Object> cache = null;
+        if ("getMainContainerView".equals(name) && paramCount == 0) {
+            cache = MAIN_CONTAINER_METHOD_CACHE;
+        } else if ("getItem".equals(name) && paramCount == 1) {
+            cache = GET_ITEM_METHOD_CACHE;
+        }
+        if (cache != null) {
+            Object cached = cache.get(cls);
+            if (cached == MISSING_REFLECT) return null;
+            if (cached instanceof Method) return (Method) cached;
+        }
         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Method m : c.getDeclaredMethods()) {
                 if (name.equals(m.getName()) && m.getParameterTypes().length == paramCount) {
                     m.setAccessible(true);
+                    if (cache != null) cache.put(cls, m);
                     return m;
                 }
             }
         }
+        if (cache != null) cache.put(cls, MISSING_REFLECT);
+        return null;
+    }
+
+    private static Field findFieldCached(Class<?> cls, String fieldName) {
+        ConcurrentHashMap<Class<?>, Object> cache = null;
+        if ("field_msgSvrId".equals(fieldName)) {
+            cache = MSG_SVRID_FIELD_CACHE;
+        } else if ("field_isSend".equals(fieldName)) {
+            cache = MSG_ISSEND_FIELD_CACHE;
+        }
+        if (cache != null) {
+            Object cached = cache.get(cls);
+            if (cached == MISSING_REFLECT) return null;
+            if (cached instanceof Field) return (Field) cached;
+        }
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(fieldName);
+                f.setAccessible(true);
+                if (cache != null) cache.put(cls, f);
+                return f;
+            } catch (NoSuchFieldException ignored) {}
+        }
+        if (cache != null) cache.put(cls, MISSING_REFLECT);
         return null;
     }
 
     private static int getIntFieldInHierarchy(Object obj, String fieldName, int defVal) {
-        for (Class<?> c = obj.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            try {
-                Field f = c.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                return f.getInt(obj);
-            } catch (NoSuchFieldException ignored) {
-            } catch (Throwable t) {
-                return defVal;
-            }
+        try {
+            Field f = findFieldCached(obj.getClass(), fieldName);
+            return f != null ? f.getInt(obj) : defVal;
+        } catch (Throwable t) {
+            return defVal;
         }
-        return defVal;
     }
 
     private static long getLongFieldInHierarchy(Object obj, String fieldName, long defVal) {
-        for (Class<?> c = obj.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            try {
-                Field f = c.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                return f.getLong(obj);
-            } catch (NoSuchFieldException ignored) {
-            } catch (Throwable t) {
-                return defVal;
-            }
+        try {
+            Field f = findFieldCached(obj.getClass(), fieldName);
+            return f != null ? f.getLong(obj) : defVal;
+        } catch (Throwable t) {
+            return defVal;
         }
-        return defVal;
     }
 
     private static float clamp(float val, float min, float max) {

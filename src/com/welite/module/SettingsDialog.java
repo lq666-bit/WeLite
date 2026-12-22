@@ -103,7 +103,7 @@ final class SettingsDialog {
                 addDivider(activity, root, dividerColor);
 
                 TextView footer = new TextView(activity);
-                footer.setText("v1.1.0 (API 102)  ·  参考 Ujhhgtg/WeKit 架构");
+                footer.setText("v1.1.1 (API 102)  ·  参考 Ujhhgtg/WeKit 架构");
                 footer.setTextColor(subColor);
                 footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
                 footer.setGravity(Gravity.CENTER);
