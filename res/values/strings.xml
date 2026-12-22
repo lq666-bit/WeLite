@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WeLite</string>
+    <string name="xposed_desc">微信轻量增强模块：移除小程序开屏广告、拦截朋友圈广告、消息防撤回，设置入口嵌入微信设置</string>
+</resources>
