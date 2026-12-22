@@ -17,11 +17,11 @@
 ## 已验证环境
 
 - **微信版本**：`8.0.81 (3240)`
-- **框架**：LSPosed（`xposedminversion = 93`）
+- **框架**：LSPosed（`libxposed API 102`）
 
 ## 安装与使用
 
-1. 前往 [Releases](../../releases) 下载安装最新的 `WeLite-v1.0.2.apk`。
+1. 前往 [Releases](../../releases) 下载安装最新的 `WeLite-v1.1.0.apk`。
 2. 在 **LSPosed** 中启用 **WeLite**，作用域勾选 **微信（`com.tencent.mm`）**。
 3. 强行停止并重新打开微信（首次启动会通过 DexKit 自动扫描特征并按 `versionCode + lastUpdateTime` 缓存，后续启动秒开）。
 4. 进入 **微信 →「我」→「设置」→「WeLite 模块设置」** 自由开关各项功能。
@@ -39,7 +39,6 @@ chmod +x fetch_deps.sh build.sh
 
 # 2. 将以下编译依赖放入 libs/ 目录：
 #    - android.jar（Android SDK 平台 jar）
-#    - api-82.jar（Xposed Bridge API 82）
 #    - r8.jar（含 D8 工具）
 
 # 3. 编译并签名（首次运行会自动生成本地 debug.keystore）

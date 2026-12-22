@@ -16,6 +16,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.libxposed.service.XposedService;
+import io.github.libxposed.service.XposedServiceHelper;
+
 /**
  * Lightweight companion screen showing LSPosed activation status, WeChat version,
  * and how to access WeLite settings embedded inside WeChat Settings.
@@ -23,6 +26,9 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final String WECHAT_PKG = "com.tencent.mm";
     private static final int WECHAT_GREEN = Color.parseColor("#07C160");
+    private TextView statusTitleView;
+    private volatile boolean serviceBound = false;
+    private volatile String frameworkInfo = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,7 +58,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView tagline = new TextView(this);
-        tagline.setText("微信轻量增强模块 v1.0.2");
+        tagline.setText("微信轻量增强模块 v1.1.0 · API 102");
         tagline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tagline.setTextColor(subColor);
         tagline.setPadding(0, dp(4), 0, dp(20));
@@ -60,13 +66,14 @@ public class MainActivity extends Activity {
 
         // Status card
         LinearLayout statusCard = makeCard(cardColor);
-        boolean active = isModuleActive();
-        TextView statusTitle = new TextView(this);
-        statusTitle.setText(active ? "模块已激活（LSPosed）" : "模块未在 LSPosed 激活");
-        statusTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        statusTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        statusTitle.setTextColor(active ? WECHAT_GREEN : Color.parseColor("#E53935"));
-        statusCard.addView(statusTitle);
+        statusTitleView = new TextView(this);
+        statusTitleView.setText("正在连接 LSPosed 服务…");
+        statusTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        statusTitleView.setTypeface(Typeface.DEFAULT_BOLD);
+        statusTitleView.setTextColor(Color.parseColor("#E53935"));
+        statusCard.addView(statusTitleView);
+
+        registerXposedService();
 
         TextView wxInfo = new TextView(this);
         wxInfo.setText("微信版本：" + getWeChatVersion());
@@ -153,14 +160,37 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private boolean isModuleActive() {
+    private void registerXposedService() {
         try {
-            getSharedPreferences("welite_status", MODE_WORLD_READABLE);
-            return true;
-        } catch (SecurityException ignored) {
-            return false;
+            XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
+                @Override
+                public void onServiceBind(final XposedService service) {
+                    serviceBound = true;
+                    frameworkInfo = service.getFrameworkName() + " " + service.getFrameworkVersion()
+                            + " · API " + service.getApiVersion();
+                    runOnUiThread(() -> updateStatusText());
+                }
+
+                @Override
+                public void onServiceDied(XposedService service) {
+                    serviceBound = false;
+                    runOnUiThread(() -> updateStatusText());
+                }
+            });
+            updateStatusText();
         } catch (Throwable ignored) {
-            return false;
+            updateStatusText();
+        }
+    }
+
+    private void updateStatusText() {
+        if (statusTitleView == null) return;
+        if (serviceBound) {
+            statusTitleView.setText("模块已激活（" + frameworkInfo + "）");
+            statusTitleView.setTextColor(WECHAT_GREEN);
+        } else {
+            statusTitleView.setText("未在 LSPosed 激活（API 102）");
+            statusTitleView.setTextColor(Color.parseColor("#E53935"));
         }
     }
 

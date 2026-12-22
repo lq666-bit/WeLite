@@ -9,10 +9,6 @@ import org.luckypray.dexkit.query.matchers.MethodMatcher;
 
 import java.lang.reflect.Method;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-
 /**
  * Removes WeChat mini-program splash ads (mirroring WeKit's RemoveSplashAds & optional SkipSplash).
  * Runs in both main process and :appbrand* processes.
@@ -29,12 +25,12 @@ final class MiniAppAdHook {
 
     static void installStaticHooks(ClassLoader cl) {
         try {
-            Class<?> adUi = XposedHelpers.findClassIfExists(
+            Class<?> adUi = XposedCompat.findClassIfExists(
                     "com.tencent.mm.plugin.appbrand.ad.ui.AppBrandAdUI", cl);
             if (adUi != null) {
-                XposedHelpers.findAndHookMethod(adUi, "onCreate", Bundle.class, new XC_MethodHook() {
+                XposedCompat.findAndHookMethod(adUi, "onCreate", Bundle.class, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         if (!Config.isMiniAppAdBlockEnabled()) return;
                         Activity activity = (Activity) param.thisObject;
                         activity.finish();
@@ -92,9 +88,9 @@ final class MiniAppAdHook {
                     ));
             Method m = DexCache.loadMethod(cl, desc);
             if (m != null) {
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         if (!Config.isMiniAppAdBlockEnabled()) return;
                         if (param.args != null && param.args.length > 0
                                 && param.args[0] instanceof Integer
@@ -121,9 +117,9 @@ final class MiniAppAdHook {
                             )));
             Method m = DexCache.loadMethod(cl, desc);
             if (m != null) {
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         if (!Config.isMiniAppAdBlockEnabled()) return;
                         if (param.args != null && param.args.length > 1
                                 && param.args[1] instanceof JSONObject) {
@@ -156,9 +152,9 @@ final class MiniAppAdHook {
                                     )));
             Method m = DexCache.loadMethod(cl, desc);
             if (m != null) {
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         if (!Config.isMiniAppSkipSplashEnabled()) return;
                         param.setResult(null);
                     }
@@ -182,9 +178,9 @@ final class MiniAppAdHook {
             String desc = cache.resolveMethodDescriptor(key, query);
             Method m = DexCache.loadMethod(cl, desc);
             if (m == null) return;
-            XposedBridge.hookMethod(m, new XC_MethodHook() {
+            XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                 @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
+                protected void beforeHookedMethod(XposedCompat.HookParam param) {
                     if (!Config.isMiniAppAdBlockEnabled()) return;
                     param.setResult(returnValue);
                 }

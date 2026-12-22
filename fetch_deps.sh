@@ -21,4 +21,15 @@ unzip -p "$LIBS_DIR/dexkit-2.2.0.aar" classes.jar > "$LIBS_DIR/dexkit-2.2.0.jar"
 unzip -p "$LIBS_DIR/dexkit-2.2.0.aar" jni/arm64-v8a/libdexkit.so > "$ROOT_DIR/lib/arm64-v8a/libdexkit.so"
 unzip -p "$LIBS_DIR/dexkit-2.2.0.aar" jni/armeabi-v7a/libdexkit.so > "$ROOT_DIR/lib/armeabi-v7a/libdexkit.so"
 
-echo "Done! Make sure you also place android.jar, api-82.jar (Xposed API), and r8.jar in libs/."
+echo "Downloading libxposed API 102 dependencies..."
+curl -fsSL -o "$LIBS_DIR/api-102.0.0.aar" \
+  https://repo1.maven.org/maven2/io/github/libxposed/api/102.0.0/api-102.0.0.aar
+curl -fsSL -o "$LIBS_DIR/service-102.0.0.aar" \
+  https://repo1.maven.org/maven2/io/github/libxposed/service/102.0.0/service-102.0.0.aar
+curl -fsSL -o "$LIBS_DIR/interface-102.0.0.aar" \
+  https://repo1.maven.org/maven2/io/github/libxposed/interface/102.0.0/interface-102.0.0.aar
+unzip -p "$LIBS_DIR/api-102.0.0.aar" classes.jar > "$LIBS_DIR/api-102.0.0.jar"
+unzip -p "$LIBS_DIR/service-102.0.0.aar" classes.jar > "$LIBS_DIR/service-102.0.0.jar"
+unzip -p "$LIBS_DIR/interface-102.0.0.aar" classes.jar > "$LIBS_DIR/interface-102.0.0.jar"
+
+echo "Done! Make sure you also place android.jar and r8.jar in libs/."

@@ -29,9 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-
 /**
  * Full anti-recall support mirroring WeKit's AntiMessageRecall + WeChatMessageViewApi:
  * 1) Incoming / cross-device revokes via XmlParser (revokemsg sysmsg)
@@ -142,10 +139,10 @@ final class AntiRecallHook {
                 Logger.w("XmlParser method not found, skipping anti-recall hook");
                 return;
             }
-            XposedBridge.hookMethod(m, new XC_MethodHook() {
+            XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                 @SuppressWarnings("unchecked")
                 @Override
-                protected void afterHookedMethod(MethodHookParam param) {
+                protected void afterHookedMethod(XposedCompat.HookParam param) {
                     if (!Config.isAntiRecallEnabled()) return;
                     Object[] args = param.args;
                     if (args == null || args.length < 2) return;
@@ -247,9 +244,9 @@ final class AntiRecallHook {
                 return;
             }
 
-            XposedBridge.hookMethod(targetCtor, new XC_MethodHook() {
+            XposedCompat.hookMethod(targetCtor, new XposedCompat.MethodHook() {
                 @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
+                protected void beforeHookedMethod(XposedCompat.HookParam param) {
                     try {
                         if (param.args == null || param.args.length == 0 || param.args[0] == null) return;
                         Object msgInfo = param.args[0];
@@ -263,9 +260,9 @@ final class AntiRecallHook {
                 }
             });
 
-            XposedBridge.hookMethod(mOnEnd, new XC_MethodHook() {
+            XposedCompat.hookMethod(mOnEnd, new XposedCompat.MethodHook() {
                 @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
+                protected void beforeHookedMethod(XposedCompat.HookParam param) {
                     PendingSelfRecall pending = PENDING_SELF_RECALLS.remove(param.thisObject);
                     if (!Config.isAntiRecallEnabled() || !Config.isAntiRecallSelfEnabled()) return;
                     if (pending == null || !pending.isSelf) return;
@@ -358,9 +355,9 @@ final class AntiRecallHook {
                 return;
             }
 
-            XposedBridge.hookMethod(mOnBind, new XC_MethodHook() {
+            XposedCompat.hookMethod(mOnBind, new XposedCompat.MethodHook() {
                 @Override
-                protected void afterHookedMethod(MethodHookParam param) {
+                protected void afterHookedMethod(XposedCompat.HookParam param) {
                     try {
                         if (param.args == null || param.args.length < 3 || param.args[0] == null) return;
                         Object holder = param.args[0];
@@ -395,9 +392,9 @@ final class AntiRecallHook {
             });
 
             if (mRecycled != null) {
-                XposedBridge.hookMethod(mRecycled, new XC_MethodHook() {
+                XposedCompat.hookMethod(mRecycled, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         try {
                             if (param.args == null || param.args.length == 0 || param.args[0] == null) return;
                             View row = extractViewFromHolder(param.args[0]);

@@ -5,47 +5,47 @@ import android.content.Context;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.IXposedHookZygoteInit;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import io.github.libxposed.api.XposedModule;
 
-public class XposedEntry implements IXposedHookZygoteInit, IXposedHookLoadPackage {
+public class XposedEntry extends XposedModule {
     private static final String WECHAT_PKG = "com.tencent.mm";
-    private static String modulePath;
     private static final AtomicBoolean INITIALIZED = new AtomicBoolean(false);
+    private String currentProcessName = "";
 
     @Override
-    public void initZygote(StartupParam startupParam) {
-        modulePath = startupParam.modulePath;
+    public void onModuleLoaded(ModuleLoadedParam param) {
+        currentProcessName = param.getProcessName() == null ? "" : param.getProcessName();
+        XposedCompat.init(this, currentProcessName);
     }
 
     @Override
-    public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!WECHAT_PKG.equals(lpparam.packageName)) return;
+    public void onPackageReady(final PackageReadyParam param) {
+        if (!WECHAT_PKG.equals(param.getPackageName())) return;
+        if (!param.isFirstPackage()) return;
 
-        final String processName = lpparam.processName == null ? "" : lpparam.processName;
+        final String processName = currentProcessName;
         final boolean isMain = WECHAT_PKG.equals(processName);
         final boolean isAppBrand = processName.startsWith(WECHAT_PKG + ":appbrand");
         if (!isMain && !isAppBrand) return;
 
-        XposedHelpers.findAndHookMethod(
+        final String modulePath = getModuleApplicationInfo().sourceDir;
+        final ClassLoader cl = param.getClassLoader();
+
+        XposedCompat.findAndHookMethod(
                 Application.class,
                 "attach",
                 Context.class,
-                new XC_MethodHook() {
+                new XposedCompat.MethodHook() {
                     @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
+                    protected void afterHookedMethod(XposedCompat.HookParam hookParam) {
                         if (!INITIALIZED.compareAndSet(false, true)) return;
-                        final Context appContext = (Context) param.args[0];
-                        final ClassLoader cl = lpparam.classLoader;
+                        final Context appContext = (Context) hookParam.args[0];
 
                         Config.init(appContext);
                         if (isMain) {
                             RecallStore.init(appContext);
                         }
-                        Logger.i("attached process=" + processName);
+                        Logger.i("attached process=" + processName + " (API " + getApiVersion() + ")");
 
                         // Fast unobfuscated hooks installed synchronously
                         MiniAppAdHook.installStaticHooks(cl);

@@ -1,8 +1,5 @@
 package com.welite.module;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
-
 /**
  * Blocks WeChat Moments (朋友圈) ads by short-circuiting ADInfo(String) constructor
  * (mirroring WeKit's RemoveMomentsAds).
@@ -12,15 +9,15 @@ final class MomentsAdHook {
 
     static void installStaticHooks(ClassLoader cl) {
         try {
-            Class<?> adInfoClass = XposedHelpers.findClassIfExists(
+            Class<?> adInfoClass = XposedCompat.findClassIfExists(
                     "com.tencent.mm.plugin.sns.storage.ADInfo", cl);
             if (adInfoClass == null) {
                 Logger.w("ADInfo class not found, skipping Moments ad hook");
                 return;
             }
-            XposedHelpers.findAndHookConstructor(adInfoClass, String.class, new XC_MethodHook() {
+            XposedCompat.findAndHookConstructor(adInfoClass, String.class, new XposedCompat.MethodHook() {
                 @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
+                protected void beforeHookedMethod(XposedCompat.HookParam param) {
                     if (!Config.isMomentsAdBlockEnabled()) return;
                     param.setResult(null);
                 }

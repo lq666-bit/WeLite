@@ -30,10 +30,6 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-
 /**
  * Injects a "WeLite" entry into WeChat's Settings screen.
  * Supports both modern setting_new (WeChat 8.0.69+) and legacy SettingsUI,
@@ -66,8 +62,8 @@ final class SettingsInjector {
     private static final Set<String> SEEN_UI_NAMES =
             Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final Object UI_LOCK = new Object();
-    private static XC_MethodHook.Unhook contextGetStringUnhook;
-    private static XC_MethodHook.Unhook resourcesGetStringUnhook;
+    private static XposedCompat.Unhook contextGetStringUnhook;
+    private static XposedCompat.Unhook resourcesGetStringUnhook;
 
     static {
         STRING_POOL.put(TITLE_RES_ID, ENTRY_TITLE);
@@ -92,7 +88,7 @@ final class SettingsInjector {
     // ── Legacy SettingsUI (pre-8.0.69) ─────────────────────────────────────────
 
     private static void injectLegacy(ClassLoader cl, DexCache cache) {
-        Class<?> clsSettingsUi = XposedHelpers.findClassIfExists(LEGACY_SETTINGS_UI, cl);
+        Class<?> clsSettingsUi = XposedCompat.findClassIfExists(LEGACY_SETTINGS_UI, cl);
         if (clsSettingsUi == null) {
             Logger.i("legacy SettingsUI not present");
             return;
@@ -188,22 +184,22 @@ final class SettingsInjector {
         final Method mSetTitle = DexCache.loadMethod(cl, setTitleDesc);
         final Method mGetKey = DexCache.loadMethod(cl, getKeyDesc);
         final Method mAddPref = DexCache.loadMethod(cl, addPrefDesc);
-        final Class<?> clsIconPref = XposedHelpers.findClassIfExists(ICON_PREF_CLASS, cl);
+        final Class<?> clsIconPref = XposedCompat.findClassIfExists(ICON_PREF_CLASS, cl);
 
         if (mSetKey == null || mSetTitle == null || mGetKey == null || mAddPref == null || clsIconPref == null) {
             Logger.w("legacy SettingsUI methods incomplete, skipping");
             return;
         }
 
-        XposedHelpers.findAndHookMethod(clsSettingsUi, "initView", new XC_MethodHook() {
+        XposedCompat.findAndHookMethod(clsSettingsUi, "initView", new XposedCompat.MethodHook() {
             @Override
-            protected void afterHookedMethod(MethodHookParam param) {
+            protected void afterHookedMethod(XposedCompat.HookParam param) {
                 try {
                     Activity activity = (Activity) param.thisObject;
                     Object pref = clsIconPref.getConstructor(Context.class).newInstance(activity);
                     mSetKey.invoke(pref, PREFS_KEY);
                     mSetTitle.invoke(pref, ENTRY_TITLE);
-                    Object screen = XposedHelpers.callMethod(activity, "getPreferenceScreen");
+                    Object screen = XposedCompat.callMethod(activity, "getPreferenceScreen");
                     mAddPref.invoke(screen, pref, 0);
                 } catch (Throwable t) {
                     Logger.e("failed to add legacy preference item", t);
@@ -211,9 +207,9 @@ final class SettingsInjector {
             }
         });
 
-        XposedBridge.hookAllMethods(clsSettingsUi, "onPreferenceTreeClick", new XC_MethodHook() {
+        XposedCompat.hookAllMethods(clsSettingsUi, "onPreferenceTreeClick", new XposedCompat.MethodHook() {
             @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
+            protected void beforeHookedMethod(XposedCompat.HookParam param) {
                 try {
                     if (param.args == null || param.args.length < 2 || param.args[1] == null) return;
                     Object key = mGetKey.invoke(param.args[1]);
@@ -233,17 +229,17 @@ final class SettingsInjector {
     // ── Modern setting_new (WeChat 8.0.69+) ────────────────────────────────────
 
     private static void injectModern(ClassLoader cl, DexCache cache, Context hostContext) throws Exception {
-        final Class<?> clsGroupMain = XposedHelpers.findClassIfExists(SETTING_GROUP_MAIN, cl);
+        final Class<?> clsGroupMain = XposedCompat.findClassIfExists(SETTING_GROUP_MAIN, cl);
         if (clsGroupMain == null) {
             Logger.i("modern setting_new not present");
             return;
         }
-        final Class<?> clsGroupAccount = XposedHelpers.findClassIfExists(SETTING_GROUP_ACCOUNT, cl);
-        final Class<?> clsGroupPersonal = XposedHelpers.findClassIfExists(SETTING_GROUP_PERSONAL, cl);
-        final Class<?> clsHeaderSearch = XposedHelpers.findClassIfExists(SETTING_HEADER_SEARCH, cl);
-        final Class<?> clsBasePrefUi = XposedHelpers.findClassIfExists(BASE_SETTING_PREF_UI, cl);
-        final Class<?> clsBaseSettingUi = XposedHelpers.findClassIfExists(BASE_SETTING_UI, cl);
-        final Class<?> clsAppCompatActivity = XposedHelpers.findClassIfExists("androidx.appcompat.app.AppCompatActivity", cl);
+        final Class<?> clsGroupAccount = XposedCompat.findClassIfExists(SETTING_GROUP_ACCOUNT, cl);
+        final Class<?> clsGroupPersonal = XposedCompat.findClassIfExists(SETTING_GROUP_PERSONAL, cl);
+        final Class<?> clsHeaderSearch = XposedCompat.findClassIfExists(SETTING_HEADER_SEARCH, cl);
+        final Class<?> clsBasePrefUi = XposedCompat.findClassIfExists(BASE_SETTING_PREF_UI, cl);
+        final Class<?> clsBaseSettingUi = XposedCompat.findClassIfExists(BASE_SETTING_UI, cl);
+        final Class<?> clsAppCompatActivity = XposedCompat.findClassIfExists("androidx.appcompat.app.AppCompatActivity", cl);
 
         if (clsGroupAccount == null || clsGroupPersonal == null || clsHeaderSearch == null
                 || clsBasePrefUi == null || clsBaseSettingUi == null || clsAppCompatActivity == null) {
@@ -378,9 +374,9 @@ final class SettingsInjector {
         Logger.i("built proxyClass=" + proxyClass.getName());
 
         // buildProxyClass() does not auto-bind the handler on newly instantiated objects
-        XposedBridge.hookAllConstructors(proxyClass, new XC_MethodHook() {
+        XposedCompat.hookAllConstructors(proxyClass, new XposedCompat.MethodHook() {
             @Override
-            protected void afterHookedMethod(MethodHookParam param) {
+            protected void afterHookedMethod(XposedCompat.HookParam param) {
                 ProxyBuilder.setInvocationHandler(param.thisObject, handler);
             }
         });
@@ -388,9 +384,9 @@ final class SettingsInjector {
         // Position SettingGroupPersonalInfo after our item
         for (Method m : clsGroupPersonal.getDeclaredMethods()) {
             if (m.getReturnType() == clsLocation) {
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                XposedCompat.hookMethod(m, new XposedCompat.MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    protected void beforeHookedMethod(XposedCompat.HookParam param) {
                         try {
                             param.setResult(locationCtor.newInstance(clsGroupMain, proxyClass));
                         } catch (Throwable t) {
@@ -415,10 +411,10 @@ final class SettingsInjector {
             return;
         }
         Logger.i("hooking provider method " + clsProvider.getName() + "." + providerMethod.getName());
-        XposedBridge.hookMethod(providerMethod, new XC_MethodHook() {
+        XposedCompat.hookMethod(providerMethod, new XposedCompat.MethodHook() {
             @SuppressWarnings("unchecked")
             @Override
-            protected void afterHookedMethod(MethodHookParam param) {
+            protected void afterHookedMethod(XposedCompat.HookParam param) {
                 Object res = param.getResult();
                 if (!(res instanceof Map)) return;
                 Map<Object, Object> mutMap = new LinkedHashMap<>((Map<Object, Object>) res);
@@ -434,10 +430,10 @@ final class SettingsInjector {
         });
 
         // Add component class when MainSettingsUI imports UIComponents & hook getString temporarily
-        XposedBridge.hookAllMethods(clsBasePrefUi, "superImportUIComponents", new XC_MethodHook() {
+        XposedCompat.hookAllMethods(clsBasePrefUi, "superImportUIComponents", new XposedCompat.MethodHook() {
             @SuppressWarnings("unchecked")
             @Override
-            protected void afterHookedMethod(MethodHookParam param) {
+            protected void afterHookedMethod(XposedCompat.HookParam param) {
                 Object ui = param.thisObject;
                 if (ui != null) {
                     String uiName = ui.getClass().getName();
@@ -454,9 +450,9 @@ final class SettingsInjector {
             }
         });
 
-        XposedBridge.hookAllMethods(clsBaseSettingUi, "onDestroy", new XC_MethodHook() {
+        XposedCompat.hookAllMethods(clsBaseSettingUi, "onDestroy", new XposedCompat.MethodHook() {
             @Override
-            protected void afterHookedMethod(MethodHookParam param) {
+            protected void afterHookedMethod(XposedCompat.HookParam param) {
                 Object ui = param.thisObject;
                 if (!isSupportedSettingsUi(ui)) return;
                 onSettingsUiDestroyed(ui);
@@ -514,20 +510,20 @@ final class SettingsInjector {
             if (ACTIVE_SETTINGS_UIS.size() != 1) return;
             if (contextGetStringUnhook != null || resourcesGetStringUnhook != null) return;
 
-            contextGetStringUnhook = XposedHelpers.findAndHookMethod(
-                    Context.class, "getString", int.class, new XC_MethodHook() {
+            contextGetStringUnhook = XposedCompat.findAndHookMethod(
+                    Context.class, "getString", int.class, new XposedCompat.MethodHook() {
                         @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
+                        protected void beforeHookedMethod(XposedCompat.HookParam param) {
                             Integer id = (Integer) param.args[0];
                             String s = STRING_POOL.get(id);
                             if (s != null) param.setResult(s);
                         }
                     });
 
-            resourcesGetStringUnhook = XposedHelpers.findAndHookMethod(
-                    Resources.class, "getString", int.class, new XC_MethodHook() {
+            resourcesGetStringUnhook = XposedCompat.findAndHookMethod(
+                    Resources.class, "getString", int.class, new XposedCompat.MethodHook() {
                         @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
+                        protected void beforeHookedMethod(XposedCompat.HookParam param) {
                             Integer id = (Integer) param.args[0];
                             String s = STRING_POOL.get(id);
                             if (s != null) param.setResult(s);
